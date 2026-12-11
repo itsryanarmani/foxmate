@@ -327,13 +327,15 @@ proxy provider that foxmind calls as any other provider.
 | # | Failure mode | Wanted behaviour | Test |
 |---|---|---|---|
 | BW1 | A generation runs on the background page's thread, so messages, approvals and the trail wait until it ends | The model runs in a module worker. The background page answers a message during a generation in under 1 s. | `pnpm e2e` BW1 |
-| BW2 | Firefox has no WebGPU (Linux, headless), and the q4 model does not load: ONNX Runtime WASM has no `GatherBlockQuantized` for the q4 embeddings | With no WebGPU, the planner is Qwen3.5-0.8B on WASM, with fp16 embeddings and a q4 decoder. | `pnpm e2e` BW2 |
-| BW3 | With WebGPU, the planner is the small WASM model, or "accurate" gets the fast model | `pickBrowserModel` gives Qwen3.5-2B q4f16 for `browser` and Qwen3.5-4B q4f16 for `browser-accurate` on WebGPU, and Qwen3.5-0.8B on WASM for both. | `tests/brain.test.ts` BW3 |
+| BW2 | Firefox has no WebGPU (Linux, headless), and Qwen3.5 fails on WASM. Its q4 embeddings need `GatherBlockQuantized`, which ONNX Runtime WASM lacks. With fp16 embeddings it loads, but its export has no `num_logits_to_keep`, so a 2,500-token planner prompt computes 2,500 x 248,320 logits and passes the 4 GB WASM memory (`std::bad_alloc`) | With no WebGPU, the planner is Qwen3-0.6B on WASM (it keeps only the last logits), in the worker. | `pnpm e2e` BW2 |
+| BW3 | With WebGPU, the planner is the small WASM model, or "accurate" gets the fast model | `pickBrowserModel` gives Qwen3.5-2B q4f16 for `browser` and Qwen3.5-4B q4f16 for `browser-accurate` on WebGPU, and Qwen3-0.6B on WASM for both. | `tests/brain.test.ts` BW3 |
 | BW4 | The worker has no `browser` global, so ONNX Runtime asks a CDN for its WASM files, which the extension CSP blocks | The worker sets the WASM paths from its own URL (`ort/`) before the first load. | `pnpm e2e` BW2 |
 | BW5 | The user presses Stop and the worker keeps generating, so the next call waits for it | The proxy sends an abort to the worker. The worker stops the generation, and the call fails with `aborted`. | `pnpm e2e` BW5 |
 | BW6 | The worker fails to start or dies, and a call waits for an answer that never comes | Pending calls fail with an error that says the worker stopped. The next call starts a new worker. | — |
-| BW7 | An error from the worker loses its foxmind code, so the run cannot tell `out_of_memory` from `download_failed` | The proxy rebuilds a `FoxmindError` with the code and the message from the worker. | `pnpm e2e` BW5 |
-| BW8 | A model the planner uses has no pin, so the load fails closed (PN3) | The pins hold Qwen3.5-0.8B, 2B and 4B. Qwen3-0.6B is removed. | `pnpm e2e` BW2 |
+| BW7 | An error from the worker loses its foxmind code, so the run cannot tell `out_of_memory` from `download_failed` | The proxy rebuilds a `FoxmindError` with the code and the message from the worker. | — |
+| BW9 | Qwen3.5 writes a tool call as `<function=x><parameter=k>v</parameter></function>`, and foxmind (0.1.6) reads only JSON, so every call is a bad tool call | `extension/toolcalls.js` reads both forms; the build puts it in place of foxmind's parser. A value the tool's schema types as a string stays a string. | `pnpm e2e` BW2 |
+| BW10 | The history does not fit the chat templates: it holds each call's arguments as JSON text, which the Qwen3.5 template reads with `|items` ("Unknown StringValue filter: items"), and an assistant message with only tool calls has a null content, which the Qwen3 template refuses ("Cannot perform operation on null values") | The worker gives the template the arguments as an object and an empty string for a null content. | `pnpm e2e` BW2 |
+| BW8 | A model the planner uses has no pin, so the load fails closed (PN3) | The pins hold Qwen3.5-2B, Qwen3.5-4B and Qwen3-0.6B. | `pnpm e2e` BW2 |
 
 ## Sidebar link: the background page lifecycle
 
