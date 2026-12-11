@@ -190,7 +190,9 @@ async function shieldRead(options: ShieldOptions, paw: PawLike, tabId: number, b
   const dropped = new Set<string>();
   const frameIds = [0, ...frameReports.keys()];
   // A frame that foxpaw read but that foxshield could not scan: its controls go (S28).
-  const lost = new Set((page.frames ?? []).map((f) => f.frameId).filter((id) => id !== 0 && !frameReports.has(id)));
+  const seen = [...(page.frames ?? []).map((f) => f.frameId), ...page.controls.map((c) => c.frameId)];
+  // Any frame with no report is lost, also one that only a control names (fail closed).
+  const lost = new Set(seen.filter((id) => id !== 0 && !frameReports.has(id)));
   for (const frameId of frameIds) {
     const scanned = frameId === 0 ? report : (frameReports.get(frameId) as ScanReport);
     const nodes = page.controls.filter((c) => c.frameId === frameId).map((c) => c.node);
