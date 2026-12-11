@@ -60,16 +60,21 @@ export class BrainError extends Error {
   }
 }
 
+// B26: the planner always sends its tools, so llama-server may require a tool call. It then
+// applies a grammar built from the tools' JSON schemas from the first token, not only after
+// the model writes the tool-call tag (tool_choice "auto"). The helper never gets this (B27).
+const TOOL_CALL = { tool_choice: "required" };
+
 async function provider(id: PlannerId, settings: BrainSettings, deps: BrainDeps): Promise<Provider> {
   const model = settings.model?.trim() || undefined;
   const baseURL = settings.baseURL?.trim() || undefined;
   const at = baseURL ? { baseURL, ...modelTier(baseURL) } : {};
   switch (id) {
-    case "saluki": return saluki(at);
+    case "saluki": return saluki({ ...at, body: TOOL_CALL });
     // B22: Qwen4 thinks by default; enable_thinking false is its reasoning_effort "off".
-    case "fast": return llamaServer({ name: "fast", ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false } } });
+    case "fast": return llamaServer({ name: "fast", ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false }, ...TOOL_CALL } });
     // B20: no thinking and temperature 0, as the Saluki preset, so a thinking model plans each step at once.
-    case "llama-server": return llamaServer({ ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false } } });
+    case "llama-server": return llamaServer({ ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false }, ...TOOL_CALL } });
     case "ollama": return ollama({ ...at, model: model ?? "qwen3:0.6b" });
     case "browser": {
       if (!deps.browserModel) throw new BrainError("no-browser-model", "The in-browser model runs only in the extension.");
