@@ -10,12 +10,16 @@ import { serve } from "create-foxkit/e2e";
  */
 const inTab = (sidebar, tabId, kind, message) =>
   sidebar.evaluate(async (id, k, m) => {
+    // These run in the page, so they live in the evaluated function.
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
     const send = (msg) => browser.runtime.sendMessage(msg).then((a) => a, (e) => ({ thrown: String(e?.message ?? e) }));
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
     const port = () => new Promise((done) => {
       const p = browser.runtime.connect({ name: "foxmate" });
       let events = 0;
       p.onMessage.addListener(() => { events += 1; });
       p.onDisconnect.addListener(() => setTimeout(() => done({ events, closed: true }), 300));
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a runtime port
       try { p.postMessage({ op: "run", goal: "Read this page." }); } catch { /* closed already */ }
       setTimeout(() => done({ events, closed: false }), 3000);
     });
@@ -36,7 +40,7 @@ export default async function messagesCheck({ session, check }) {
     // The positive case first: foxmate's own page writes a Space file.
     const wrote = await sidebar.evaluate((n) => browser.runtime.sendMessage({ op: "space-write", name: n, bytes: new TextEncoder().encode("keep me") }), name);
     const listed = async () => ((await fromPage(sidebar, { op: "space-list" })).files ?? []).map((f) => f.path ?? f).includes(path);
-    const before = { wrote: wrote.ok === true, listed: await listed() };
+    const before = { wrote: !wrote.error, listed: await listed() };
 
     const del = await inTab(sidebar, tabId, "send", { op: "space-delete", path });
     check("MS1 a content script cannot delete a Space file", { before: { wrote: true, listed: true }, refused: true, listed: true },
