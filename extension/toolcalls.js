@@ -12,7 +12,9 @@ const PARAMETER = /<parameter=([^>\s]+)>\n?([\s\S]*?)\n?<\/parameter>/g;
 
 function value(text) {
   try {
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    // A number that writes back as other text ("1e3", "1.50", a long card number) stays text (BW11).
+    return typeof parsed === "number" && String(parsed) !== text.trim() ? text : parsed;
   } catch {
     return text;
   }
