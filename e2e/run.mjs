@@ -18,6 +18,7 @@ import keepalive from "./checks/keepalive.mjs";
 import lend from "./checks/lend.mjs";
 import local from "./checks/local.mjs";
 import memory from "./checks/memory.mjs";
+import messages from "./checks/messages.mjs";
 import modules from "./checks/modules.mjs";
 import notify from "./checks/notify.mjs";
 import open, { OPEN_HOSTS } from "./checks/open.mjs";
@@ -41,7 +42,7 @@ import { runGoal, startFox } from "./lib.mjs";
 // and modules go after activity: Activity shows the newest 300 entries, and their runs would
 // push the older kinds out. settle goes last: it sets a stand-in fast helper, then puts the
 // settings back.
-const CHECKS = { app, notify, signup, pass, vault, local, traps, details, memory, lend, space, phone, activity, modules, rules, open, pay, bridge, voice, tasks, json, keepalive, answer, send, cap, settle };
+const CHECKS = { app, notify, signup, pass, vault, local, traps, details, memory, lend, space, messages, phone, activity, modules, rules, open, pay, bridge, voice, tasks, json, keepalive, answer, send, cap, settle };
 
 const record = { startedAt: new Date().toISOString(), checks: [], runs: {} };
 const check = (name, expected, actual) => record.checks.push({ name, expected, actual, ok: JSON.stringify(actual) === JSON.stringify(expected) });
