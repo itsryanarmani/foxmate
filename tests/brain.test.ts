@@ -29,7 +29,7 @@ const servers = (scout: string) => {
     const u = String(url);
     calls.push({ url: u, headers: new Headers(init?.headers) });
     if (u.includes(":8082") && scout === "down") throw new TypeError("fetch failed");
-    if (u.endsWith("/models")) return reply({ data: [{ id: "m" }] });
+    if (u.endsWith("/models")) return reply({ data: [{ id: "m" }, { id: "Underdog-Saluki-27B-1.0-IQ2-mix.gguf" }] });
     bodies.push({ url: u, body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> });
     const content = u.includes(":8082") ? scout : '{"done": false, "sure": true, "why": "planner"}';
     return reply({ choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }] });
@@ -178,7 +178,7 @@ describe("brain", () => {
       expect(bodies.map((b) => [new URL(b.url).port, b.body.tool_choice])).toEqual([["8080", "required"], ["8082", undefined]]);
     }
     const bodies = servers("down");
-    const brain = await createBrain({ planner: "ollama", baseURL: "http://127.0.0.1:8080/v1" }, deps);
+    const brain = await createBrain({ planner: "ollama", model: "m", baseURL: "http://127.0.0.1:8080/v1" }, deps);
     await brain.mind.chat(ask, { tools: [] });
     expect(bodies[0]?.body.tool_choice).toBeUndefined();
   });
