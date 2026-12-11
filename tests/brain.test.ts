@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrainError, createBrain } from "../src/brain.js";
 import { withNotes } from "../src/recall.js";
+import { pickBrowserModel } from "../src/planners.js";
 
 let calls: { url: string; headers: Headers }[] = [];
 const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -144,6 +145,24 @@ describe("brain", () => {
     const brain = await createBrain({ planner: "llama-server", helper: { off: true } }, deps);
     await brain.mind.chat(ask, { tools: [] });
     expect(bodies[0]?.body).toMatchObject({ temperature: 0, chat_template_kwargs: { enable_thinking: false } });
+  });
+
+  it("BW3: the in-browser planner picks Qwen3.5 by device and size", () => {
+    expect(pickBrowserModel("browser", true)).toEqual({ model: "onnx-community/Qwen3.5-2B-ONNX", dtype: "q4f16", device: "webgpu" });
+    expect(pickBrowserModel("browser-accurate", true)).toEqual({ model: "onnx-community/Qwen3.5-4B-ONNX", dtype: "q4f16", device: "webgpu" });
+    const wasm = { model: "onnx-community/Qwen3-0.6B-ONNX", dtype: "q4", device: "wasm" };
+    expect(pickBrowserModel("browser", false)).toEqual(wasm);
+    expect(pickBrowserModel("browser-accurate", false)).toEqual(wasm);
+  });
+
+  it("BW3: both in-browser planners have no fast helper and ask the browser model for their size", async () => {
+    const asked: string[] = [];
+    for (const planner of ["browser", "browser-accurate"]) {
+      const brain = await createBrain({ planner }, { ...deps, browserModel: async (id) => { asked.push(id); throw new Error("no model in this test"); } }).catch((error: unknown) => String(error));
+      expect(brain).toContain("no model in this test");
+    }
+    expect(asked).toEqual(["browser", "browser-accurate"]);
+    expect(calls).toEqual([]);
   });
 
   it("B18: the helper gets a schema for its verdict, so it cannot fence or pad its JSON", async () => {

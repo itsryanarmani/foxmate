@@ -12,6 +12,7 @@ import type { Provider } from "foxmind";
 import { askText, createApprovals, ruleOffer, type Approvals, type RuleContext, type RuleOffer } from "./approvals.js";
 import { formDetail, withFields } from "./form.js";
 import { BrainError, createBrain, type Brain, type BrainSettings } from "./brain.js";
+import type { BrowserPlannerId } from "./planners.js";
 import { HandoffError, goalPasswords, maskCards, maskPasswords, maskSecrets, passwordElsewhere, passwordSite, type Pass, type PassEvent } from "./pass.js";
 import { payTool, type PayOptions, type PayRun } from "./pay.js";
 import { recallNotes, withNotes } from "./recall.js";
@@ -107,7 +108,7 @@ export interface AgentOptions {
   extraTools?: { tool: LoopTool; domain: string; private?: boolean; optIn?: boolean }[];
   /** Why the page is not a good end page, or undefined. Default: foxpaw's problemOf. */
   pageProblem?: (tabId: number) => Promise<string | undefined>;
-  browserModel?: () => Promise<Provider>;
+  browserModel?: (id: BrowserPlannerId) => Promise<Provider>;
   /** Payments through foxpay, on the tab's host, with a cap and an approval for each one (PY1-PY12). */
   pay?: PayOptions;
   /** The sign-in handoff: a wall makes each page read wait for the user (HP1-HP9). */

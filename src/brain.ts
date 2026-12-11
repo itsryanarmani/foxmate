@@ -6,7 +6,7 @@
 import { createMind, llamaServer, ollama, saluki, type Mind, type Provider } from "foxmind";
 import type { Message, MindLike } from "foxloop";
 import { modelTier } from "./model-tier.js";
-import { PLANNERS, type PlannerId } from "./planners.js";
+import { PLANNERS, type BrowserPlannerId, type PlannerId } from "./planners.js";
 import { ScriptError, scriptMind } from "./scripted.js";
 
 export { PLANNERS, type PlannerId };
@@ -36,8 +36,8 @@ const HELPER_WAIT_MS = 20_000;
 export interface BrainDeps {
   /** The goal, for the scripted planner. */
   goal?: string;
-  /** The in-browser model provider. Loaded only when the user picks it. */
-  browserModel?: () => Promise<Provider>;
+  /** The in-browser model provider for one in-browser planner. Loaded only when the user picks it. */
+  browserModel?: (id: BrowserPlannerId) => Promise<Provider>;
 }
 
 export interface Brain {
@@ -69,9 +69,10 @@ async function provider(id: PlannerId, settings: BrainSettings, deps: BrainDeps)
     // B20: no thinking and temperature 0, as the Saluki preset, so a thinking model plans each step at once.
     case "llama-server": return llamaServer({ ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false } } });
     case "ollama": return ollama({ ...at, model: model ?? "qwen3:0.6b" });
-    case "browser": {
+    case "browser":
+    case "browser-accurate": {
       if (!deps.browserModel) throw new BrainError("no-browser-model", "The in-browser model runs only in the extension.");
-      return deps.browserModel();
+      return deps.browserModel(id);
     }
     default: throw new BrainError("unknown-planner", `foxmate has no planner "${String(id)}".`);
   }
@@ -93,7 +94,7 @@ export async function createBrain(settings: BrainSettings, deps: BrainDeps = {})
   // not on this computer is "cloud", and `only` then leaves no provider.
   const planner = await provider(id, settings, deps);
   const helperURL = settings.helper?.baseURL?.trim() || HELPER_URL;
-  const scout = id !== "browser" && !settings.helper?.off
+  const scout = id !== "browser" && id !== "browser-accurate" && !settings.helper?.off
     ? llamaServer({ name: "scout", baseURL: helperURL, ...modelTier(helperURL), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false }, json_schema: VERDICT } })
     : undefined;
   if (scout && scout.tier !== "local") throw new BrainError("not-local", `The fast helper at ${helperURL} does not run on this computer. foxmate uses only models on this computer.`);

@@ -11,7 +11,7 @@ export default async function localCheck({ session, bench, check, runGoal }) {
     await new Promise((r) => setTimeout(r, 300));
     return [...document.querySelectorAll("#planner option")].map((o) => o.value);
   });
-  check("B1 Settings offers only planners on this computer or in Firefox", ["saluki", "ollama", "llama-server", "browser", "scripted"], offered);
+  check("B1 Settings offers only planners on this computer or in Firefox", ["saluki", "ollama", "llama-server", "browser", "browser-accurate", "scripted"], offered);
   await saveShot(sidebar, "settings-planner");
   await sidebar.evaluate(() => window.foxmate.show("chat"));
 
