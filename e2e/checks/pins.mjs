@@ -45,8 +45,10 @@ export default async function pinsCheck({ session, check }) {
   let changed = false;
   const hub = await startHub({ tamper: (path) => changed && path.endsWith("/config.json") });
   try {
+    // A file cached before the pins, put there before the first load of the page (PN5).
+    const stale = `https://huggingface.co/${MODEL}/resolve/main/config.json`;
     const before = hub.requests.length;
-    const unpinned = await sidebar.evaluate(embed, hub.url, "Xenova/bert-base-uncased");
+    const unpinned = await sidebar.evaluate(embed, hub.url, "Xenova/bert-base-uncased", stale);
     check("PN3 a model with no pin is refused before any request", { refused: true, requests: 0 },
       { refused: /no pin/.test(unpinned.error ?? ""), requests: hub.requests.length - before });
 
@@ -56,8 +58,7 @@ export default async function pinsCheck({ session, check }) {
     check("PN2 a file with other bytes is refused, and the error names the model, the file and SHA-256", { refused: true, model: true, file: true },
       { refused: /SHA-256/.test(tampered.error ?? ""), model: (tampered.error ?? "").includes(MODEL), file: (tampered.error ?? "").includes("config.json") });
 
-    const stale = `https://huggingface.co/${MODEL}/resolve/main/config.json`;
-    const clean = await sidebar.evaluate(embed, hub.url, undefined, stale);
+    const clean = await sidebar.evaluate(embed, hub.url);
     const paths = hub.requests.filter((r) => r.includes(`/${MODEL}/resolve/`));
     check("PN1 clean files load at the pinned commit, never at main", { dims: 384, pinned: true, main: false },
       { dims: clean.dims ?? clean.error, pinned: paths.length > 0 && paths.every((r) => r.includes(`/resolve/${pin.revision}/`)), main: paths.some((r) => r.includes("/resolve/main/")) });
