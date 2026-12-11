@@ -60,9 +60,9 @@ export class BrainError extends Error {
   }
 }
 
-// B26: the planner always sends its tools, so llama-server may require a tool call. It then
-// applies a grammar built from the tools' JSON schemas from the first token, not only after
-// the model writes the tool-call tag (tool_choice "auto"). The helper never gets this (B27).
+// B26: the planner always sends its tools, so llama-server may require a tool call. Its grammar,
+// built from the tools' JSON schemas, then does not let the reply end before a valid call.
+// Prose before the call is still allowed. The helper never gets this (B27).
 const TOOL_CALL = { tool_choice: "required" };
 
 async function provider(id: PlannerId, settings: BrainSettings, deps: BrainDeps): Promise<Provider> {
