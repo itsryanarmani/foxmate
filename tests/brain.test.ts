@@ -150,7 +150,7 @@ describe("brain", () => {
   it("BW3: the in-browser planner picks Qwen3.5 by device and size", () => {
     expect(pickBrowserModel("browser", true)).toEqual({ model: "onnx-community/Qwen3.5-2B-ONNX", dtype: "q4f16", device: "webgpu" });
     expect(pickBrowserModel("browser-accurate", true)).toEqual({ model: "onnx-community/Qwen3.5-4B-ONNX", dtype: "q4f16", device: "webgpu" });
-    const wasm = { model: "onnx-community/Qwen3.5-0.8B-ONNX", dtype: { embed_tokens: "fp16", decoder_model_merged: "q4", vision_encoder: "fp16" }, device: "wasm" };
+    const wasm = { model: "onnx-community/Qwen3-0.6B-ONNX", dtype: "q4", device: "wasm" };
     expect(pickBrowserModel("browser", false)).toEqual(wasm);
     expect(pickBrowserModel("browser-accurate", false)).toEqual(wasm);
   });

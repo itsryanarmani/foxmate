@@ -17,7 +17,7 @@ if (manifest.version !== pkg.version) {
   process.exit(1);
 }
 
-const ENTRIES = ["background.js", "app.js", "browser-model.js", "passkey.js", "mic.js"];
+const ENTRIES = ["background.js", "app.js", "browser-model.js", "model-worker.js", "passkey.js", "mic.js"];
 // foxshield's scanHtml needs linkedom, which only Node uses. The extension
 // scans live pages with scanDocument, so linkedom becomes a stub that throws.
 const noLinkedom = {
@@ -25,6 +25,15 @@ const noLinkedom = {
   setup(b) {
     b.onResolve({ filter: /^linkedom$/ }, () => ({ path: "linkedom", namespace: "stub" }));
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export function parseHTML() { throw new Error('linkedom is not in the extension'); }" }));
+  },
+};
+// foxmind 0.1.6 reads tool calls only as JSON in <tool_call>. Qwen3.5 writes
+// them as <function=name><parameter=key>value</parameter> (BW9), so foxmind's
+// parser is swapped for extension/toolcalls.js, which reads both.
+const qwenToolCalls = {
+  name: "qwen-tool-calls",
+  setup(b) {
+    b.onResolve({ filter: /^\.\/toolcalls\.js$/ }, (args) => (/foxmind[\\/]dist[\\/]browser/.test(args.importer) ? { path: join(process.cwd(), "extension/toolcalls.js") } : undefined));
   },
 };
 const bench = process.argv.includes("--bench-remote");
@@ -44,7 +53,7 @@ await build({
   format: "esm",
   target: "firefox153",
   logLevel: "warning",
-  plugins: [noLinkedom, ...(bench ? [benchTier] : [])],
+  plugins: [noLinkedom, qwenToolCalls, ...(bench ? [benchTier] : [])],
 });
 // amo-metadata.json is the AMO listing, not a part of the add-on.
 for (const file of readdirSync("extension").filter((f) => !f.endsWith(".js") && f !== "amo-metadata.json")) cpSync(`extension/${file}`, `${out}/${file}`, { recursive: true });

@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const FILE = "extension/model-pins.json";
 // The memory embedder, the in-browser planner and Whisper.
-const MODELS = ["Xenova/all-MiniLM-L6-v2", "onnx-community/Qwen3-0.6B-ONNX", "onnx-community/whisper-tiny.en"];
+const MODELS = ["Xenova/all-MiniLM-L6-v2", "onnx-community/Qwen3-0.6B-ONNX", "onnx-community/Qwen3.5-2B-ONNX", "onnx-community/Qwen3.5-4B-ONNX", "onnx-community/whisper-tiny.en"];
 const SKIP = new Set([".gitattributes", "README.md"]);
 const HUB = "https://huggingface.co";
 

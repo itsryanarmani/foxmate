@@ -17,6 +17,7 @@ import { x402 } from "foxpay-agent";
 import { registerWebAuthnObserver } from "foxpass";
 import { createNotifier, webhookChannel } from "foxnotify";
 import { createBridge } from "./bridge.js";
+import { workerModel } from "./worker-model.js";
 import { SPACE_DOMAIN, createAgent, createLogins, createPass, frameBrowser, googleTools, loginGate, lookTool, maskCards, maskSecrets, parsePayees, shieldedMailText, shieldedText, spaceTool, toAtomic } from "../src/index.ts";
 
 /** foxshield on an HTML string: a parsed document, scanned in static mode (no layout). */
@@ -205,7 +206,9 @@ const agent = createAgent({
     const loan = (await lender.listLoans()).find((l) => l.cookieStoreId === cookieStoreId);
     return loan ? { cookieStoreId, scope: loan.scope, domain: loan.domain, site: loan.match === "site" ? loan.site : undefined, state: loan.state } : undefined;
   },
-  moreTabTools: (tabId) => [lookTool(tabId, { enabled: async () => Boolean((await modules()).lens), look, tabDomain: async (id) => new URL((await browser.tabs.get(id)).url).hostname })], browserModel: async () => (await browserModel()).transformers({ task: "chat" }) });
+  moreTabTools: (tabId) => [lookTool(tabId, { enabled: async () => Boolean((await modules()).lens), look, tabDomain: async (id) => new URL((await browser.tabs.get(id)).url).hostname })],
+  // The in-browser planner runs in a worker, not on this page (BW1).
+  browserModel: async (id) => workerModel(id, { onReady: (s) => trail.append({ actor: "foxmate", kind: "model.ready", data: { model: s.model, where: s.where, in: s.in } }).catch(() => undefined) }) });
 // Firefox shows a JSON answer in its own JSON viewer, a privileged page where an
 // extension cannot run a script, so foxmate could not read the answer to a form it
 // sent (JV1). In the tab of a run only, a JSON page loads as plain text, with
