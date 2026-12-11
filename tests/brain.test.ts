@@ -169,6 +169,20 @@ describe("brain", () => {
     expect(plannerFor("llama", ["Qwen3.6-35B-A3B-UD-IQ4_XS.gguf"]).planner).toBe("llama-server");
   });
 
+  it("B26, B27: llama-server planners ask for a tool call on every reply; the helper and Ollama do not", async () => {
+    for (const planner of ["saluki", "fast", "llama-server"]) {
+      const bodies = servers('{"done": true, "sure": true, "why": "ok"}');
+      const brain = await createBrain({ planner }, deps);
+      await brain.mind.chat(ask, { tools: [{ type: "function", function: { name: "finish", description: "Finish.", parameters: { type: "object", properties: {} } } }] });
+      await brain.check?.(ask);
+      expect(bodies.map((b) => [new URL(b.url).port, b.body.tool_choice])).toEqual([["8080", "required"], ["8082", undefined]]);
+    }
+    const bodies = servers("down");
+    const brain = await createBrain({ planner: "ollama", baseURL: "http://127.0.0.1:8080/v1" }, deps);
+    await brain.mind.chat(ask, { tools: [] });
+    expect(bodies[0]?.body.tool_choice).toBeUndefined();
+  });
+
   it("B18: the helper gets a schema for its verdict, so it cannot fence or pad its JSON", async () => {
     const bodies = servers('{"done": true, "sure": true, "why": "ok"}');
     const brain = await createBrain({ planner: "llama-server" }, deps);
