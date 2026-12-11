@@ -513,6 +513,7 @@ httpbin.org/forms/post) sends, and then foxmate cannot read the answer.
 | # | Failure mode | Wanted behaviour | Test |
 |---|---|---|---|
 | DR1 | Firefox starts, then the app page does not open or foxmate does not load in it, and the Firefox session stays open with its temporary profile | `startFox` closes the Firefox session, then throws the first error. | `tests/driver.test.ts` DR1 |
+| DR2 | Firefox 159 or later ignores the `-remote-allow-system-access` flag, so WebDriver BiDi refuses to open the `moz-extension:` app page and `startFox` times out on `about:blank` | `startFox` sets `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`, which the Firefox remote agent reads instead of the flag. | `pnpm e2e` on Firefox 162 |
 
 ## Bench command (`cli/foxmate.mjs`, `cli/bench.mjs`)
 

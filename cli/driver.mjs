@@ -13,6 +13,10 @@ export const EXTENSION = join(dirname(dirname(fileURLToPath(import.meta.url))), 
  * run shows the onboarding; `onboarding: false` (the default) marks it done.
  */
 export async function startFox({ extension = EXTENSION, headless = true, prefs, firefox, onboarding = false, connectTimeoutMs } = {}) {
+  // Firefox 159 dropped the -remote-allow-system-access flag that create-foxkit
+  // passes. Without system access, WebDriver BiDi refuses to open a
+  // moz-extension: page and the app page stays on about:blank (DR2).
+  process.env.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS ??= "1";
   // connectTimeoutMs: each Ichabod connect try, on a remote start (BM9).
   const fox = await launch({ extension, headless, ...(prefs ? { prefs } : {}), ...(firefox ? { firefox } : {}), ...(connectTimeoutMs ? { connectTimeoutMs } : {}) });
   try {
