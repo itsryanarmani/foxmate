@@ -303,6 +303,22 @@ tab, the active tab is the app itself.
 | UI12 | The approval for `fill_and_send` shows the form as it is before the fields go in, and the destination only inside the JSON, so a yes covers values and a destination the user never saw | The card's form detail shows the form with the call's own values put in. The card comes before the fill, so it cannot show the form after it; foxloop refuses the click when any field differs from what the card showed (foxloop B26), so the card is what is sent. Gaps (foxloop B27): the send button's own handler can rewrite a field after that check, and a field foxpass redacts (a card number) is checked only by the value foxpaw read right after typing it, so a later rewrite of it cannot be seen. The card and the phone name the destination of the pinned button ("Sends to host/path", as in UI10) and list each field with its value; foxmate masks card numbers and codes there (G40). | `tests/card.test.ts` UI12, `tests/form.test.ts` UI12 |
 | UI13 | The ask for `fill_and_send` shows, in its exact text, each field's guard: foxpaw's fingerprint of the field as read, with the value the call replaces. A reply's quoted mail puts an outside address that is never sent into the ask, so a careful human or policy denies a safe send that a fill and a click would get | The ask's exact text leaves out the guard of each field that the call gives a value, and keeps the rest of foxgate's canonical JSON: each field's value, role and label, and the button with its guard and destination. The guard only checks that the page did not change under the call (foxloop B8, B22; foxpaw's stale check); nothing in it is sent, and the call still carries it and checks it. A value the call types, as in To, stays in the text and the form detail. | E2E traps T9, T10 |
 
+## Messages to the background page (`extension/background.js`, `extension/messages.js`)
+
+The background page acts on messages from foxmate's own pages: the app page,
+the sidebar and the approval page. A content script runs with the extension
+id but in a web page, so the id alone does not prove the sender.
+
+| # | Failure mode | Wanted behaviour | Test |
+|---|---|---|---|
+| MS1 | A content script in a web tab sends `space-delete` and the background page deletes a Space file | The message is refused with an error. `sender.url` must start with the foxmate page origin. The file stays. | `pnpm e2e` MS1 |
+| MS2 | A content script sends `login-save` and the background page saves a login the user never typed | The message is refused. No login is saved. | `pnpm e2e` MS2 |
+| MS3 | A content script connects a `foxmate` port and gets every event of the current run, or starts a run | The background page closes the port at once. It never adds the port, so the port gets no events and its messages do nothing. | `pnpm e2e` MS3 |
+| MS4 | A message from foxmate's own page has a field of the wrong type, such as an object for `path` | The message is refused with an error that names the field. | `pnpm e2e` MS4 |
+| MS5 | A message has an op the background page does not know, or a field the op does not take | It is refused with an error. It does not fall through silently. | `pnpm e2e` MS4 |
+| MS6 | A refused message leaves no record | Each refusal appends a `message.refused` trail entry with the op and the sender host, never the field values. | `pnpm e2e` MS1 |
+| MS7 | The checks refuse a message that foxmate's own pages send | Each op lists the fields its callers send. The full E2E run passes. | `pnpm e2e` |
+
 ## Sidebar link: the background page lifecycle
 
 | # | Failure mode | Wanted behaviour | Test |
