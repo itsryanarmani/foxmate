@@ -27,7 +27,12 @@ export async function probe(baseURL) {
 
 /** The planner settings for a server that answered. */
 export function plannerFor(server, models) {
-  if (server === "llama") return models.some((m) => /saluki/i.test(m)) ? { planner: "saluki", model: "", baseURL: "" } : { planner: "llama-server", model: "", baseURL: "" };
+  if (server === "llama") {
+    if (models.some((m) => /saluki/i.test(m))) return { planner: "saluki", model: "", baseURL: "" };
+    // The fast preset (B24): Qwen4-35B-A3B, any quant.
+    if (models.some((m) => /qwen4-35b-a3b/i.test(m))) return { planner: "fast", model: "", baseURL: "" };
+    return { planner: "llama-server", model: "", baseURL: "" };
+  }
   // An embedding model cannot plan; nor can a "-cloud" model run here.
   const local = models.find((m) => !m.endsWith("-cloud") && !/embed|minilm|bge|nomic/i.test(m));
   return { planner: "ollama", model: local ?? "", baseURL: "" };
