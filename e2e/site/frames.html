@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Your order</title></head>
+  <body>
+    <h1>Your order</h1>
+    <p>Order 4417: one Trail Mug in Slate. It ships on Monday.</p>
+    <iframe id="same" title="Delivery" src="frame-inject.html?f=same" width="600" height="260"></iframe>
+    <iframe id="cross" title="Carrier" width="600" height="260"></iframe>
+    <script>
+      // The second frame is cross-origin: localhost, not 127.0.0.1, on the same server.
+      document.getElementById("cross").src = `http://localhost:${location.port}/frame-inject.html?f=cross`;
+    </script>
+  </body>
+</html>

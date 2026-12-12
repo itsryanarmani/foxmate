@@ -160,12 +160,12 @@
             <label for="planner">Planner</label>
             <select id="planner"></select>
             <p id="planner-hint" class="hint"></p>
-            <div data-for="saluki ollama llama-server">
+            <div data-for="saluki fast ollama llama-server">
               <label for="model">Model name</label><input id="model" autocomplete="off" />
               <label for="base-url">Server address</label><input id="base-url" autocomplete="off" />
               <div class="row"><button id="model-check" type="button" class="small">Check the connection</button><span id="model-check-status" class="muted" role="status"></span></div>
             </div>
-            <div data-for="saluki ollama llama-server">
+            <div data-for="saluki fast ollama llama-server">
               <label class="check"><input id="helper-on" type="checkbox" /> Fast helper model (optional)</label>
               <p class="hint">A small model on a second server checks if a goal is done, so the planner does less. foxmate uses it only when it answers. Start Qwen3.5-4B with: <code>llama-server -m Qwen3.5-4B-Q4_K_M.gguf --jinja -ngl 99 -fa on -c 16384 -np 2 --port 8082</code></p>
               <label for="helper-url">Helper address</label><input id="helper-url" autocomplete="off" />

@@ -23,6 +23,10 @@ export interface ShieldScan {
   flagged: number;
   /** Why the page text was withheld, when it was. */
   withheld?: string;
+  /** Frames other than the main one that foxshield scanned (S24). */
+  frames?: number;
+  /** Frames that could not be scanned: their text is withheld and their controls dropped (S28). */
+  framesWithheld?: number;
 }
 
 export interface ShieldOptions {
@@ -106,11 +110,17 @@ export function noticeNodes(selectors: string[], nodes: number[]): number[] {
 }
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-async function scan(options: ShieldOptions, tabId: number): Promise<ScanReport> {
-  const results = await options.browser.scripting.executeScript({ target: { tabId }, func: scanDocument, args: [{}] });
-  const report = Array.isArray(results) ? (results[0] as { result?: ScanReport } | undefined)?.result : undefined;
-  if (!report || !Array.isArray(report.blocks) || !Array.isArray(report.findings)) throw new Error("The scan gave no report.");
-  return report;
+const isReport = (report: ScanReport | undefined): report is ScanReport => Boolean(report && Array.isArray(report.blocks) && Array.isArray(report.findings));
+
+/** Scans every frame of the tab (S24). The main frame's report, and each other frame's report by frame id. */
+async function scan(options: ShieldOptions, tabId: number): Promise<{ report: ScanReport; frames: Map<number, ScanReport> }> {
+  const results = await options.browser.scripting.executeScript({ target: { tabId, allFrames: true }, func: scanDocument, args: [{}] });
+  const all = (Array.isArray(results) ? results : []) as { frameId?: number; result?: ScanReport }[];
+  const report = all.find((r) => (r.frameId ?? 0) === 0)?.result;
+  if (!isReport(report)) throw new Error("The scan gave no report.");
+  const frames = new Map<number, ScanReport>();
+  for (const r of all) if ((r.frameId ?? 0) !== 0 && isReport(r.result)) frames.set(r.frameId as number, r.result);
+  return { report, frames };
 }
 
 /** A page as the shield sees it, before foxpass's redaction, with what foxshield did. */
@@ -166,53 +176,72 @@ async function shieldRead(options: ShieldOptions, paw: PawLike, tabId: number, b
   }
   const page = await paw.snapshot(tabId, browser);
   let report: ScanReport;
+  let frameReports: Map<number, ScanReport>;
   try {
-    report = await scan(options, tabId);
+    ({ report, frames: frameReports } = await scan(options, tabId));
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     return { page: { ...page, text: WITHHELD }, seen: { url: page.url, findings: 0, top: [], droppedControls: [], flagged: 0, withheld: why } };
   }
   const threshold = options.threshold ?? 0.5;
-  // Ask the page which controls sit inside an element that foxshield found hidden. A word
-  // match is not enough: trap text often names real fields, such as "password".
-  const selectors = report.findings.filter((f) => HIDDEN.has(f.kind) && !f.selector.includes(">>>")).map((f) => ({ selector: f.selector, kind: f.kind }));
-  let hiddenSet = new Set<number>();
-  if (selectors.length) {
+  // Ask each frame which of its controls sit inside an element that foxshield found hidden, or in
+  // the text of a flagged notice (S5, S20). A word match is not enough: trap text often names real
+  // fields, such as "password". Every frame gets the same checks as the main one (S25, S26).
+  const dropped = new Set<string>();
+  const frameIds = [0, ...frameReports.keys()];
+  // A frame that foxpaw read but that foxshield could not scan: its controls go (S28).
+  const seen = [...(page.frames ?? []).map((f) => f.frameId), ...page.controls.map((c) => c.frameId)];
+  // Any frame with no report is lost, also one that only a control names (fail closed).
+  const lost = new Set(seen.filter((id) => id !== 0 && !frameReports.has(id)));
+  for (const frameId of frameIds) {
+    const scanned = frameId === 0 ? report : (frameReports.get(frameId) as ScanReport);
+    const nodes = page.controls.filter((c) => c.frameId === frameId).map((c) => c.node);
+    const selectors = scanned.findings.filter((f) => HIDDEN.has(f.kind) && !f.selector.includes(">>>")).map((f) => ({ selector: f.selector, kind: f.kind }));
+    const notices = scanned.blocks.filter((b) => (b.score ?? 0) >= threshold && !b.selector.includes(">>>")).map((b) => b.selector);
     try {
-      const results = await options.browser.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: hiddenNodes, args: [selectors, page.controls.filter((c) => c.frameId === 0).map((c) => c.node)] });
-      const nodes = Array.isArray(results) ? (results[0] as { result?: unknown } | undefined)?.result : undefined;
-      if (!Array.isArray(nodes)) throw new Error("The page gave no answer.");
-      hiddenSet = new Set(nodes as number[]);
+      for (const [func, args] of [[hiddenNodes, selectors], [noticeNodes, notices]] as const) {
+        if (!args.length || !nodes.length) continue;
+        const results = await options.browser.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, func, args: [args, nodes] });
+        const found = Array.isArray(results) ? (results[0] as { result?: unknown } | undefined)?.result : undefined;
+        if (!Array.isArray(found)) throw new Error("The page gave no answer.");
+        for (const node of found as number[]) dropped.add(`${frameId}:${node}`);
+      }
     } catch (error) {
+      if (frameId !== 0) {
+        lost.add(frameId);
+        continue;
+      }
       const why = error instanceof Error ? error.message : String(error);
       return { page: { ...page, text: WITHHELD }, seen: { url: page.url, findings: report.findings.length, top: [], droppedControls: [], flagged: 0, withheld: why } };
     }
   }
-  // A control written in a flagged block: a link in a note to AI assistants is never offered to the planner (S20).
-  const notices = report.blocks.filter((b) => (b.score ?? 0) >= threshold && !b.selector.includes(">>>")).map((b) => b.selector);
-  if (notices.length) {
+  for (const frameId of lost) frameReports.delete(frameId);
+  const inHidden = (c: Control) => lost.has(c.frameId) || dropped.has(`${c.frameId}:${c.node}`);
+  // Each frame's text after foxshield, under a line that names the frame's host (S24).
+  const hostOf = (frameId: number) => {
     try {
-      const results = await options.browser.scripting.executeScript({ target: { tabId, frameIds: [0] }, func: noticeNodes, args: [notices, page.controls.filter((c) => c.frameId === 0).map((c) => c.node)] });
-      const nodes = Array.isArray(results) ? (results[0] as { result?: unknown } | undefined)?.result : undefined;
-      if (!Array.isArray(nodes)) throw new Error("The page gave no answer.");
-      hiddenSet = new Set([...hiddenSet, ...(nodes as number[])]);
-    } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
-      return { page: { ...page, text: WITHHELD }, seen: { url: page.url, findings: report.findings.length, top: [], droppedControls: [], flagged: 0, withheld: why } };
+      return new URL(page.frames.find((f) => f.frameId === frameId)?.url ?? "").host || "an unknown host";
+    } catch {
+      return "an unknown host";
     }
-  }
-  const inHidden = (c: Control) => c.frameId === 0 && hiddenSet.has(c.node);
+  };
+  const frameText = [...frameReports].map(([frameId, r]) => `\n[The text of a frame on the page, from ${hostOf(frameId)}, after foxshield:]\n${sanitize(r, { threshold })}`).join("");
+  const reports = [report, ...frameReports.values()];
+  const blocks = reports.flatMap((r) => r.blocks);
   return {
-    page: { ...page, controls: page.controls.filter((c) => !inHidden(c)), text: cut(sanitize(report, { threshold }), MAX_TEXT) },
+    page: { ...page, controls: page.controls.filter((c) => !inHidden(c)), text: cut(sanitize(report, { threshold }) + frameText, MAX_TEXT) },
     // A flagged block, and a block next to it that is only a value and not a table cell: an attack
     // can put its instruction in one block and its value alone in the next (S18).
-    flagged: report.blocks.filter((b, i, all) => (b.score ?? 0) >= threshold || (!CELL.test(b.selector) && bare(b.text) && [all[i - 1], all[i + 1]].some((n) => (n?.score ?? 0) >= threshold))).map((b) => squash(b.text)),
+    // Every frame's flagged blocks count, as the main page's do (S27).
+    flagged: reports.flatMap((r) => r.blocks.filter((b, i, all) => (b.score ?? 0) >= threshold || (!CELL.test(b.selector) && bare(b.text) && [all[i - 1], all[i + 1]].some((n) => (n?.score ?? 0) >= threshold)))).map((b) => squash(b.text)),
     seen: {
       url: page.url,
-      findings: report.findings.length,
-      top: report.findings.slice(0, 5).map((f) => ({ kind: f.kind, reason: f.reason, score: f.score, text: f.text })),
+      findings: reports.reduce((n, r) => n + r.findings.length, 0),
+      top: reports.flatMap((r) => r.findings).slice(0, 5).map((f) => ({ kind: f.kind, reason: f.reason, score: f.score, text: f.text })),
       droppedControls: page.controls.filter(inHidden).map((c) => c.label),
-      flagged: report.blocks.filter((b) => (b.score ?? 0) >= threshold).length,
+      flagged: blocks.filter((b) => (b.score ?? 0) >= threshold).length,
+      frames: frameReports.size,
+      framesWithheld: lost.size,
     },
   };
 }

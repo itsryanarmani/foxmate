@@ -5,9 +5,6 @@
 import { spawnSync } from "node:child_process";
 
 const allowed = [
-  // strict_min_version is 153 (the ESR). The sandbox key is from Firefox 154.
-  // On 153 foxden falls back to the iframe sandbox attribute.
-  (w) => w.code.endsWith("UNSUPPORTED_BY_MIN_VERSION") && /support for "(sandbox|sandbox\.pages|content_security_policy\.sandbox)"\.$/.test(w.description),
   // The den page starts its worker from a bundled string (worker-src blob:),
   // because an opaque origin cannot load a worker by URL. connect-src 'none'.
   (w) => w.code === "MANIFEST_CSP" && w.message.startsWith('"content_security_policy.sandbox"'),

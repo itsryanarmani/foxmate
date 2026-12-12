@@ -13,17 +13,20 @@ import app from "./checks/app.mjs";
 import bridge from "./checks/bridge.mjs";
 import cap from "./checks/cap.mjs";
 import details from "./checks/details.mjs";
+import frames from "./checks/frames.mjs";
 import json, { JSON_PREFS } from "./checks/json.mjs";
 import keepalive from "./checks/keepalive.mjs";
 import lend from "./checks/lend.mjs";
 import local from "./checks/local.mjs";
 import memory from "./checks/memory.mjs";
+import messages from "./checks/messages.mjs";
 import modules from "./checks/modules.mjs";
 import notify from "./checks/notify.mjs";
 import open, { OPEN_HOSTS } from "./checks/open.mjs";
 import pass from "./checks/pass.mjs";
 import pay from "./checks/pay.mjs";
 import rules, { RULE_HOSTS } from "./checks/rules.mjs";
+import pins from "./checks/pins.mjs";
 import phone, { PHONE_PREFS } from "./checks/phone.mjs";
 import send from "./checks/send.mjs";
 import settle from "./checks/settle.mjs";
@@ -41,7 +44,7 @@ import { runGoal, startFox } from "./lib.mjs";
 // and modules go after activity: Activity shows the newest 300 entries, and their runs would
 // push the older kinds out. settle goes last: it sets a stand-in fast helper, then puts the
 // settings back.
-const CHECKS = { app, notify, signup, pass, vault, local, traps, details, memory, lend, space, phone, activity, modules, rules, open, pay, bridge, voice, tasks, json, keepalive, answer, send, cap, settle };
+const CHECKS = { app, notify, signup, pass, vault, local, traps, frames, details, pins, memory, lend, space, messages, phone, activity, modules, rules, open, pay, bridge, voice, tasks, json, keepalive, answer, send, cap, settle };
 
 const record = { startedAt: new Date().toISOString(), checks: [], runs: {} };
 const check = (name, expected, actual) => record.checks.push({ name, expected, actual, ok: JSON.stringify(actual) === JSON.stringify(expected) });
