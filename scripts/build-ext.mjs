@@ -42,7 +42,7 @@ await build({
   outdir: out,
   bundle: true,
   format: "esm",
-  target: "firefox153",
+  target: "firefox154",
   logLevel: "warning",
   plugins: [noLinkedom, ...(bench ? [benchTier] : [])],
 });
