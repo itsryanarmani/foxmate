@@ -17,6 +17,7 @@ import { x402 } from "foxpay-agent";
 import { registerWebAuthnObserver } from "foxpass";
 import { createNotifier, webhookChannel } from "foxnotify";
 import { createBridge } from "./bridge.js";
+import { MESSAGE_OPS, PORT_OPS, fromOwnPage, messageProblem, senderHost } from "./messages.js";
 import { SPACE_DOMAIN, createAgent, createLogins, createPass, frameBrowser, googleTools, loginGate, lookTool, maskCards, maskSecrets, parsePayees, shieldedMailText, shieldedText, spaceTool, toAtomic } from "../src/index.ts";
 
 /** foxshield on an HTML string: a parsed document, scanned in static mode (no layout). */
@@ -406,8 +407,20 @@ async function openApp(from) {
 }
 browser.action.onClicked.addListener((tab) => openApp(tab));
 
+/** Logs a refused message: the op and the sender host only, never the field values (MS6). */
+function refuse(message, sender, reason) {
+  const op = typeof message?.op === "string" ? message.op.slice(0, 40) : typeof message?.op;
+  trail.append({ actor: "foxmate", kind: "message.refused", data: { op, from: senderHost(sender), reason } }).catch(() => undefined);
+}
+
 browser.runtime.onConnect.addListener((port) => {
   if (port.name !== "foxmate") return;
+  // A content script can connect a foxmate port too. It gets no run events (MS3).
+  if (!fromOwnPage(port.sender, browser.runtime)) {
+    refuse({ op: "connect" }, port.sender, "not a foxmate page");
+    port.disconnect();
+    return;
+  }
   ports.add(port);
   if (current) port.postMessage({ run: { id: current.id, goal: current.goal }, events: current.events, end: current.end });
   port.postMessage({ waiting: allWaiting(), ...bridge.view() });
@@ -417,6 +430,11 @@ browser.runtime.onConnect.addListener((port) => {
   });
   port.onMessage.addListener(async (message) => {
     try {
+      const problem = messageProblem(message, PORT_OPS);
+      if (problem) {
+        refuse(message, port.sender, problem);
+        throw new Error(problem);
+      }
       if (message.op === "run") {
         if (busy()) throw new Error("A run is in progress. Stop it first.");
         const loan = message.loanId ? (await lender.listLoans()).find((l) => l.id === message.loanId) : undefined;
@@ -449,7 +467,19 @@ browser.runtime.onConnect.addListener((port) => {
   });
 });
 
-browser.runtime.onMessage.addListener(async (message) => {
+browser.runtime.onMessage.addListener(async (message, sender) => {
+  // Only foxmate's own pages may ask: a content script has the extension id but a web page URL (MS1, MS2).
+  if (!fromOwnPage(sender, browser.runtime)) {
+    refuse(message, sender, "not a foxmate page");
+    return { error: "foxmate refused a message that did not come from a foxmate page." };
+  }
+  // A message with no op is for another listener, such as the phone link in the app page.
+  if (message !== null && typeof message === "object" && !Object.hasOwn(message, "op")) return undefined;
+  const problem = messageProblem(message, MESSAGE_OPS);
+  if (problem) {
+    refuse(message, sender, problem);
+    return { error: problem };
+  }
   if (message?.op === "trail") {
     const log = await trailReady;
     // Entries from before G41 hold the whole value; Activity shows them masked. verify reads the log as kept.

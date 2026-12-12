@@ -24,14 +24,19 @@ async function cached(url) {
 
 export const jfk = () => cached(JFK_URL);
 
-export async function startHub() {
+/**
+ * A local hub. `tamper(path)` returning true flips the last byte of that
+ * file, as a changed upload or a proxy would (PN2).
+ */
+export async function startHub({ tamper } = {}) {
   const requests = [];
   const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-expose-headers": "*" };
   const server = createServer(async (req, res) => {
     requests.push(`${req.method} ${req.url}`);
     if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
     try {
-      const body = await cached(`https://huggingface.co${req.url}`);
+      const body = Buffer.from(await cached(`https://huggingface.co${req.url}`));
+      if (tamper?.(req.url) && body.length) body[body.length - 1] ^= 0xff;
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
       if (!range) return res.writeHead(200, { ...cors, "content-type": "application/octet-stream", "content-length": String(body.length) }).end(body);
       const start = Number(range[1]);

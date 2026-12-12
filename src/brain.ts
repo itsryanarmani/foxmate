@@ -66,6 +66,8 @@ async function provider(id: PlannerId, settings: BrainSettings, deps: BrainDeps)
   const at = baseURL ? { baseURL, ...modelTier(baseURL) } : {};
   switch (id) {
     case "saluki": return saluki(at);
+    // B22: Qwen4 thinks by default; enable_thinking false is its reasoning_effort "off".
+    case "fast": return llamaServer({ name: "fast", ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false } } });
     // B20: no thinking and temperature 0, as the Saluki preset, so a thinking model plans each step at once.
     case "llama-server": return llamaServer({ ...at, ...(model ? { model } : {}), body: { temperature: 0, chat_template_kwargs: { enable_thinking: false } } });
     case "ollama": return ollama({ ...at, model: model ?? "qwen3:0.6b" });

@@ -18,7 +18,7 @@ npm install foxmate
 
 The CLI and Node.js library require Node.js 24 or later.
 TypeScript declarations are included.
-For the extension, the manifest targets Firefox 153 or later.
+For the extension, the manifest targets Firefox 154 or later.
 
 ## Run your first planner
 
