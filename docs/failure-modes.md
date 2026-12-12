@@ -307,6 +307,21 @@ tab, the active tab is the app itself.
 | UI12 | The approval for `fill_and_send` shows the form as it is before the fields go in, and the destination only inside the JSON, so a yes covers values and a destination the user never saw | The card's form detail shows the form with the call's own values put in. The card comes before the fill, so it cannot show the form after it; foxloop refuses the click when any field differs from what the card showed (foxloop B26), so the card is what is sent. Gaps (foxloop B27): the send button's own handler can rewrite a field after that check, and a field foxpass redacts (a card number) is checked only by the value foxpaw read right after typing it, so a later rewrite of it cannot be seen. The card and the phone name the destination of the pinned button ("Sends to host/path", as in UI10) and list each field with its value; foxmate masks card numbers and codes there (G40). | `tests/card.test.ts` UI12, `tests/form.test.ts` UI12 |
 | UI13 | The ask for `fill_and_send` shows, in its exact text, each field's guard: foxpaw's fingerprint of the field as read, with the value the call replaces. A reply's quoted mail puts an outside address that is never sent into the ask, so a careful human or policy denies a safe send that a fill and a click would get | The ask's exact text leaves out the guard of each field that the call gives a value, and keeps the rest of foxgate's canonical JSON: each field's value, role and label, and the button with its guard and destination. The guard only checks that the page did not change under the call (foxloop B8, B22; foxpaw's stale check); nothing in it is sent, and the call still carries it and checks it. A value the call types, as in To, stays in the text and the form detail. | E2E traps T9, T10 |
 
+## In-browser model files (`extension/model-pins.js`, `extension/model-pins.json`)
+
+transformers.js downloads the in-browser models (the memory embedder, the
+in-browser planner, Whisper) from Hugging Face. foxmate pins each model to
+one commit and each file to one SHA-256.
+
+| # | Failure mode | Wanted behaviour | Test |
+|---|---|---|---|
+| PN1 | A model repo gets a new commit, and transformers.js loads it from `resolve/main` | Every Hugging Face file URL is asked for at the pinned commit, never at a branch. | `pnpm e2e` PN1 |
+| PN2 | A file arrives with other bytes than the pinned ones (a changed upload, a proxy, a broken download) | The full download is hashed with SHA-256 before transformers.js sees it. A mismatch fails the load with an error that names the model, the file and both hashes. Nothing is cached. | `pnpm e2e` PN2 |
+| PN3 | A model with no pin is asked for, such as a model id typed in Settings | The load fails before any request, with an error that says the model has no pin. | `pnpm e2e` PN3 |
+| PN4 | A pinned model asks for a file that has no pin | A full download of it fails closed. A size probe (`Range: bytes=0-0`) gets a 404, so an optional file counts as missing. | `pnpm e2e` PN4 |
+| PN5 | A file cached before the pins loads from Cache Storage with no check | Pinned files use new cache keys (`resolve/foxmate-pinned/`). Entries from before are deleted at the first load. | `pnpm e2e` PN5 |
+| PN6 | The pin file goes stale and a real model no longer loads | `scripts/pin-models.mjs` writes the pins from the Hugging Face API, with the SHA-256 of every file. The memory and voice E2E checks load real files through the pins. | `pnpm e2e` memory, voice |
+
 ## Messages to the background page (`extension/background.js`, `extension/messages.js`)
 
 The background page acts on messages from foxmate's own pages: the app page,
