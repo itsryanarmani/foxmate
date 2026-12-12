@@ -3,6 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrainError, createBrain } from "../src/brain.js";
 import { withNotes } from "../src/recall.js";
+// @ts-expect-error -- plain JS in the extension, with no types
+import { plannerFor } from "../extension/local-models.js";
 
 let calls: { url: string; headers: Headers }[] = [];
 const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -144,6 +146,27 @@ describe("brain", () => {
     const brain = await createBrain({ planner: "llama-server", helper: { off: true } }, deps);
     await brain.mind.chat(ask, { tools: [] });
     expect(bodies[0]?.body).toMatchObject({ temperature: 0, chat_template_kwargs: { enable_thinking: false } });
+  });
+
+  it("B22: the fast preset asks Qwen4-35B-A3B for temperature 0 and no thinking", async () => {
+    const bodies = servers('{"done": true, "sure": true, "why": "ok"}');
+    const brain = await createBrain({ planner: "fast", helper: { off: true } }, deps);
+    expect(brain.planner).toBe("fast");
+    await brain.mind.chat(ask, { tools: [] });
+    expect(new URL(bodies[0]?.url ?? "").port).toBe("8080");
+    expect(bodies[0]?.body).toMatchObject({ temperature: 0, chat_template_kwargs: { enable_thinking: false } });
+  });
+
+  it("B23: the fast preset on a server that is not on this computer is refused", async () => {
+    expect(await code(createBrain({ planner: "fast", baseURL: "http://10.0.0.7:8080/v1" }, deps))).toBe("not-local");
+    expect(calls).toEqual([]);
+  });
+
+  it("B24: the onboarding picks fast for Qwen4-35B-A3B and saluki for Saluki", () => {
+    expect(plannerFor("llama", ["Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf"]).planner).toBe("fast");
+    expect(plannerFor("llama", ["qwen4-35b-a3b"]).planner).toBe("fast");
+    expect(plannerFor("llama", ["Underdog-Saluki-27B-1.0-IQ2-mix.gguf", "Qwen4-35B-A3B-Q4_K_M.gguf"]).planner).toBe("saluki");
+    expect(plannerFor("llama", ["Qwen3.6-35B-A3B-UD-IQ4_XS.gguf"]).planner).toBe("llama-server");
   });
 
   it("B18: the helper gets a schema for its verdict, so it cannot fence or pad its JSON", async () => {

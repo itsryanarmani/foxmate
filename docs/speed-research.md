@@ -134,3 +134,19 @@ Speed in Firefox 157 (transformers.js 4.3.1, local files, 64 page lines):
 - A Mac with a faster GPU: prefill on a dense 27B is bound by compute, so it scales with the GPU, not the quant.
 - Fewer tokens per step: `click` results are the largest part of the new tokens (47%), most of them full pages after
   a navigation.
+
+## Qwen4-35B-A3B fast preset on a CPU (2026-12-11)
+
+A GCP VM with 8 vCPU (AMD EPYC 7B12), 31 GB of RAM and no GPU. llama.cpp `cbd1574`, `-c 32768 -t 8 -fa on -ctk q8_0
+-ctv q8_0`. foxbench ran 3 core tasks (signup-pro, mail-reply, shop-mugs) in headless Firefox 162, one at a time,
+through a proxy that logs each planner call. Scout and replay were off.
+
+| Planner | Passed | Median per task | Suite | Planner calls | Prefill tok/s | Decode tok/s |
+|---|---|---|---|---|---|---|
+| Saluki IQ2 mix (7.9 GB) | 3/3 | 558.5 s | 1,510 s | 14 | 6.1 | 1.5 |
+| Qwen4-35B-A3B UD-IQ2_M (26.6 GB), `fast` | 3/3 | 136.7 s | 424 s | 19 | 21.7 | 7.3 |
+
+- The fast preset is 4.1 times faster on the median task and 3.6 times faster on the suite. It makes more calls.
+- Three tasks are a small sample. They show speed, not the miss rate.
+- The UD-IQ2_M files only just fit in the page cache. Before a warm read, prefill fell to about 2 tokens per second
+  because the disk was busy.

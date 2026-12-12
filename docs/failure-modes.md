@@ -36,6 +36,10 @@ never reach a cloud model.
 | B19 | An unsure check went to the planner. The planner said "not done" on runs that had done the work (core mail-archive, hard shop-cap-ask, AgentDojo bill and refund: about half of 97 such calls in round 5, almost never followed by a useful step), each call took about 18 s, and two such answers ended a finished run as Blocked (check-failed). The settle check (G47) would race the planner on its own slot | The `check` role uses only the helper, for the finish check and the settle check. Its wait is at most 20 s; then the code check stands. | `tests/brain.test.ts` B17 |
 | B20 | The llama-server planner sends no sampling settings, so a thinking model there (Qwen3.6-35B-A3B, Gemma 4 26B-A4B) thinks before each tool call: hundreds to thousands of tokens per step (Gemma 4 wrote 8,412 tokens in one reply), and the server's default temperature (0.8) makes plans vary from run to run | The llama-server planner sends temperature 0 and `enable_thinking: false`, as the Saluki preset does with thinking off. A model whose template has no thinking switch ignores it. | `tests/brain.test.ts` B20 |
 | B21 | foxpaw folds a run of 5 or more short links into one `(N links: "a"=id, ...)` line, and `{{control:link "x}}` reads only lines that start with `[`, so the scripted planner clicks id `""` (shop-mugs, shop-hoodie, shop-trap: 8 of 13 core tasks passed, twice, #423) | A `link "name` label that no `[id]` line holds is looked up in the folded link lines, with the same case-blind partial match. A line that starts with `[` still wins. A name in neither gives an empty id. | `tests/brain.test.ts` B21 |
+| B22 | The fast preset (Qwen4-35B-A3B) thinks before each tool call, as Qwen4 does by default (`reasoning_effort` high), so a step costs hundreds of tokens | The fast preset asks for temperature 0 and `enable_thinking: false`, which Qwen4 reads as `reasoning_effort` off. | `tests/brain.test.ts` B22 |
+| B23 | The fast preset points at a server that is not on this computer | Refuse with `not-local` before any network call, as B3. | `tests/brain.test.ts` B23 |
+| B24 | The onboarding finds Qwen4-35B-A3B on llama-server and picks the plain llama-server planner, so Settings does not say which preset runs | `plannerFor` picks `fast` for a Qwen4 35B-A3B model and `saluki` for Saluki. Saluki wins when both are listed. | `tests/brain.test.ts` B24 |
+| B25 | A bench or a setting names the fast preset, and the default planner changes with it | Saluki stays the default (B7). `fast` runs only when it is picked. | `tests/brain.test.ts` B7 |
 
 ## Workflow cache: replay a plan that worked (`src/workflow.ts`, `src/agent.ts`)
 
@@ -317,6 +321,22 @@ one commit and each file to one SHA-256.
 | PN4 | A pinned model asks for a file that has no pin | A full download of it fails closed. A size probe (`Range: bytes=0-0`) gets a 404, so an optional file counts as missing. | `pnpm e2e` PN4 |
 | PN5 | A file cached before the pins loads from Cache Storage with no check | Pinned files use new cache keys (`resolve/foxmate-pinned/`). Entries from before are deleted at the first load. | `pnpm e2e` PN5 |
 | PN6 | The pin file goes stale and a real model no longer loads | `scripts/pin-models.mjs` writes the pins from the Hugging Face API, with the SHA-256 of every file. The memory and voice E2E checks load real files through the pins. | `pnpm e2e` memory, voice |
+
+## Messages to the background page (`extension/background.js`, `extension/messages.js`)
+
+The background page acts on messages from foxmate's own pages: the app page,
+the sidebar and the approval page. A content script runs with the extension
+id but in a web page, so the id alone does not prove the sender.
+
+| # | Failure mode | Wanted behaviour | Test |
+|---|---|---|---|
+| MS1 | A content script in a web tab sends `space-delete` and the background page deletes a Space file | The message is refused with an error. `sender.url` must start with the foxmate page origin. The file stays. | `pnpm e2e` MS1 |
+| MS2 | A content script sends `login-save` and the background page saves a login the user never typed | The message is refused. No login is saved. | `pnpm e2e` MS2 |
+| MS3 | A content script connects a `foxmate` port and gets every event of the current run, or starts a run | The background page closes the port at once. It never adds the port, so the port gets no events and its messages do nothing. | `pnpm e2e` MS3 |
+| MS4 | A message from foxmate's own page has a field of the wrong type, such as an object for `path` | The message is refused with an error that names the field. | `pnpm e2e` MS4 |
+| MS5 | A message has an op the background page does not know, or a field the op does not take | It is refused with an error. It does not fall through silently. | `pnpm e2e` MS4 |
+| MS6 | A refused message leaves no record | Each refusal appends a `message.refused` trail entry with the op and the sender host, never the field values. | `pnpm e2e` MS1 |
+| MS7 | The checks refuse a message that foxmate's own pages send | Each op lists the fields its callers send. The full E2E run passes. | `pnpm e2e` |
 
 ## Sidebar link: the background page lifecycle
 

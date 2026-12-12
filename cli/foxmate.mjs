@@ -20,7 +20,8 @@ const HELP = `foxmate try [--firefox <path>]
 foxmate bench [options]
   Scores foxmate on foxbench in a real Firefox.
   --suite <name>     core (default, the 13 tasks of foxbench 0.1.x), hard, security+ or all
-  --planner <id>     scripted (default), ollama, llama-server or saluki
+  --planner <id>     scripted (default), ollama, llama-server, saluki (accurate)
+                     or fast (Qwen4-35B-A3B)
   --model <name>     the model for ollama or llama-server
   --base-url <url>   the server address, for example http://127.0.0.1:11434/v1
   --approve <rule>   careful (default), all or none: how the stand-in human answers
